@@ -1,5 +1,5 @@
-<!-- L1 구간별 Trade-off: 생산비율(%) vs 월 순손익(₩).
-     월 순손익 = 불량 절감액 − 생산손실액  (월 생산량·Chip 단가 입력 기준)
+<!-- L1 구간별 Trade-off: 생산비율(%) vs 월 순손익($).
+     월 순손익 = 불량 절감액 − 생산손실액  (월 chip 수 = 월 생산량(매) × Chip/Wafer)
        · 불량 절감액 = (baseline 불량 − 후보 불량) chip × 단가
        · 생산손실액  = 차단된(gating) chip × 단가
      순손익이 최대인 지점이 경제적 최적 SPEC이다. -->
@@ -9,21 +9,22 @@ import * as echarts from 'echarts'
 import { storeToRefs } from 'pinia'
 import { useAnalysisStore } from '../store'
 
-const { singleResult, monthlyVolume, chipPrice, defectCost } = storeToRefs(useAnalysisStore())
+const { singleResult, monthlyWafers, chipsPerWafer, chipPrice, defectCost } = storeToRefs(useAnalysisStore())
 const el = ref<HTMLDivElement>()
 let chart: echarts.ECharts | null = null
 
-// 한 후보(생산손실 L, 잔여 ppm r)에 대한 월 순손익과 분해값
+// 한 후보(생산손실 L=wafer 비율, 잔여 ppm r)에 대한 월 순손익과 분해값
+//   월 chip 수 = 월 생산량(매) × Chip/Wafer
 //   불량 절감액 = (baseline 불량 − 후보 불량) chip × 불량 손실 단가
-//   생산손실액  = 차단(gating) chip × Chip 단가
+//   생산손실액  = 차단(gating) chip × Chip 단가  (= 차단 wafer × wafer 판가)
 function economics(loss: number, residualPpm: number) {
-  const N = monthlyVolume.value || 0
+  const Nchips = (monthlyWafers.value || 0) * (chipsPerWafer.value || 0)
   const P = chipPrice.value || 0
   const D = defectCost.value || 0
   const b = singleResult.value?.baseline_ppm ?? 0
   const pass = 1 - loss
-  const saving = (N * (b - pass * residualPpm)) / 1e6 * D // 불량 절감액 (불량 손실 단가 기준)
-  const lossCost = N * loss * P // 생산손실액 (Chip 단가 기준)
+  const saving = (Nchips * (b - pass * residualPpm)) / 1e6 * D // 불량 절감액
+  const lossCost = Nchips * loss * P // 생산손실액
   return { passPct: +(pass * 100).toFixed(2), net: Math.round(saving - lossCost), saving: Math.round(saving), lossCost: Math.round(lossCost) }
 }
 
@@ -38,7 +39,7 @@ function points(kind: 'lower' | 'upper') {
     })
 }
 
-const won = (v: number) => `${v.toLocaleString()}₩`
+const won = (v: number) => `$${v.toLocaleString()}`
 
 function render() {
   const r = singleResult.value
@@ -67,7 +68,7 @@ function render() {
     legend: { bottom: 0, data: ['하한 후보', '상한 후보', '추천', '경제적 최적'] },
     grid: { left: 80, right: 30, top: 40, bottom: 40 },
     xAxis: { type: 'value', name: '생산비율 %', max: 100 },
-    yAxis: { type: 'value', name: '월 순손익(₩)', axisLabel: { formatter: (v: number) => v.toLocaleString() } },
+    yAxis: { type: 'value', name: '월 순손익($)', axisLabel: { formatter: (v: number) => v.toLocaleString() } },
     series: [
       { name: '하한 후보', type: 'scatter', data: lower, symbolSize: 8, itemStyle: { color: '#e08a3c' } },
       { name: '상한 후보', type: 'scatter', data: upper, symbolSize: 8, itemStyle: { color: '#3b6fd4' } },
@@ -81,7 +82,7 @@ function render() {
 }
 
 onMounted(render)
-watch([singleResult, monthlyVolume, chipPrice, defectCost], render, { deep: true })
+watch([singleResult, monthlyWafers, chipsPerWafer, chipPrice, defectCost], render, { deep: true })
 window.addEventListener('resize', () => chart?.resize())
 onBeforeUnmount(() => { chart?.dispose(); chart = null })
 </script>

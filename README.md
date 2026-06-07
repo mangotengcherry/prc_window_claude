@@ -94,6 +94,7 @@ cd frontend && npm run typecheck && npm run build
 - **분모 2개**: 생산손실 = gating **wafer** 비율 / 불량률(ppm) = **die** `Σbad/Σtotal×1e6`.
 - **CI** = bin 내 wafer 재표집 bootstrap (die-level Wilson은 과소추정이라 미사용).
 - **랭킹** = CatBoost OOF SHAP 영향도 우선 + isotonic R²(raw L1 아닌 **SHAP 기여**에 적용 → U자 보존).
+- **경제성 구조**: 월 생산량(매) × Chip/Wafer × Chip 단가($) = 월 판매금액. (예: 10,000매 × 1,000 × $3 = $30,000,000)
 - **월 순손익** = 불량 절감액(Δ불량 chip × **불량 손실 단가**) − 생산손실액(차단 chip × **Chip 단가**).
   두 단가를 분리해야 불량 절감 효과가 생산손실과 비교 가능해져 곡선이 window별로 달라지고 경제적 최적이 드러난다.
 - **추천 SPEC은 기본값**일 뿐, 최종은 trade-off를 보고 엔지니어가 결정. 2D는 탐색 전용.

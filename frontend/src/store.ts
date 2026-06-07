@@ -14,9 +14,12 @@ export const useAnalysisStore = defineStore('analysis', () => {
   const filters = ref<Record<string, string[]>>({})
 
   // --- 경제성 입력 (Trade-off의 월 순손익 계산용) ---
-  const monthlyVolume = ref<number>(1_000_000) // 월 생산량 (chip/월)
-  const chipPrice = ref<number>(1000) // Chip 단가 (₩/chip) — 생산손실 환산
-  const defectCost = ref<number>(30_000) // 불량 1개 손실 (₩/불량) — 유출/스크랩 비용, 보통 단가≫chip
+  // 구조: 월 생산량(매) × Chip/Wafer × Chip 단가 = 월 판매금액
+  //   예) 10,000매 × 1,000 × $3 = $30,000,000
+  const monthlyWafers = ref<number>(10_000) // 월 생산량 (wafer 매/월)
+  const chipsPerWafer = ref<number>(1000) // wafer 1매당 chip 수
+  const chipPrice = ref<number>(3) // Chip 단가 ($/chip) — 생산손실(매출) 환산
+  const defectCost = ref<number>(50) // 불량 1개 손실 ($/불량) — 유출/스크랩 비용
 
   // --- 결과 ---
   const rankResult = ref<RankResult | null>(null)
@@ -76,7 +79,7 @@ export const useAnalysisStore = defineStore('analysis', () => {
 
   return {
     catalog, productId, selectedL1, selectedL3, filters,
-    monthlyVolume, chipPrice, defectCost,
+    monthlyWafers, chipsPerWafer, chipPrice, defectCost,
     rankResult, singleResult, interactionResult, loading, error,
     loadCatalog, runRank, runSingle, runInteraction,
   }
