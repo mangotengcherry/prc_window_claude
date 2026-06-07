@@ -1,0 +1,12 @@
+# Python >=3.10 (팀 표준 3.10; 현재 빌드/검증은 3.14에서 수행)
+fastapi
+uvicorn[standard]
+pandas
+numpy
+scipy
+pyarrow
+scikit-learn
+catboost
+shap
+pytest
+httpx
