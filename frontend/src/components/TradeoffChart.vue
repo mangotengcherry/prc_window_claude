@@ -9,18 +9,21 @@ import * as echarts from 'echarts'
 import { storeToRefs } from 'pinia'
 import { useAnalysisStore } from '../store'
 
-const { singleResult, monthlyVolume, chipPrice } = storeToRefs(useAnalysisStore())
+const { singleResult, monthlyVolume, chipPrice, defectCost } = storeToRefs(useAnalysisStore())
 const el = ref<HTMLDivElement>()
 let chart: echarts.ECharts | null = null
 
 // 한 후보(생산손실 L, 잔여 ppm r)에 대한 월 순손익과 분해값
+//   불량 절감액 = (baseline 불량 − 후보 불량) chip × 불량 손실 단가
+//   생산손실액  = 차단(gating) chip × Chip 단가
 function economics(loss: number, residualPpm: number) {
   const N = monthlyVolume.value || 0
   const P = chipPrice.value || 0
+  const D = defectCost.value || 0
   const b = singleResult.value?.baseline_ppm ?? 0
   const pass = 1 - loss
-  const saving = (N * (b - pass * residualPpm)) / 1e6 * P // 불량 절감액
-  const lossCost = N * loss * P // 생산손실액
+  const saving = (N * (b - pass * residualPpm)) / 1e6 * D // 불량 절감액 (불량 손실 단가 기준)
+  const lossCost = N * loss * P // 생산손실액 (Chip 단가 기준)
   return { passPct: +(pass * 100).toFixed(2), net: Math.round(saving - lossCost), saving: Math.round(saving), lossCost: Math.round(lossCost) }
 }
 
@@ -78,7 +81,7 @@ function render() {
 }
 
 onMounted(render)
-watch([singleResult, monthlyVolume, chipPrice], render, { deep: true })
+watch([singleResult, monthlyVolume, chipPrice, defectCost], render, { deep: true })
 window.addEventListener('resize', () => chart?.resize())
 onBeforeUnmount(() => { chart?.dispose(); chart = null })
 </script>

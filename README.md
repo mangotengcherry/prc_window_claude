@@ -19,7 +19,7 @@
 |---|---|
 | 우선순위 랭킹 | L3별로 어떤 L1이 영향이 큰지 **CatBoost OOF SHAP**(영향도) + **isotonic R²**(window 설명력)로 정렬 |
 | 1D Window 분석 | L1 구간별 불량률(ppm) + **wafer-bootstrap 신뢰구간**, 물량비, Lower/Upper/Target SPEC 후보 |
-| Trade-off | 생산비율 ↔ **월 순손익**(불량 절감액 − 생산손실액)을 월 생산량·Chip 단가 기준으로 환산 |
+| Trade-off | 생산비율 ↔ **월 순손익**(불량 절감액 − 생산손실액)을 월 생산량·Chip 단가·불량 손실 단가로 환산 |
 | 2D 교호작용 | 두 L1 × L3의 cell별 불량률 heatmap(탐색 전용), 표본 부족 cell은 unreliable 표시 |
 
 ## 화면 구성 (3-컬럼)
@@ -94,7 +94,8 @@ cd frontend && npm run typecheck && npm run build
 - **분모 2개**: 생산손실 = gating **wafer** 비율 / 불량률(ppm) = **die** `Σbad/Σtotal×1e6`.
 - **CI** = bin 내 wafer 재표집 bootstrap (die-level Wilson은 과소추정이라 미사용).
 - **랭킹** = CatBoost OOF SHAP 영향도 우선 + isotonic R²(raw L1 아닌 **SHAP 기여**에 적용 → U자 보존).
-- **월 순손익** = 불량 절감액(−Δ불량 chip × 단가) − 생산손실액(차단 chip × 단가). 순손익 최대 = 경제적 최적.
+- **월 순손익** = 불량 절감액(Δ불량 chip × **불량 손실 단가**) − 생산손실액(차단 chip × **Chip 단가**).
+  두 단가를 분리해야 불량 절감 효과가 생산손실과 비교 가능해져 곡선이 window별로 달라지고 경제적 최적이 드러난다.
 - **추천 SPEC은 기본값**일 뿐, 최종은 trade-off를 보고 엔지니어가 결정. 2D는 탐색 전용.
 
 ## 포트

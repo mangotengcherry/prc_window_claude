@@ -3,7 +3,7 @@
 import { storeToRefs } from 'pinia'
 import { useAnalysisStore } from '../store'
 
-const { monthlyVolume, chipPrice } = storeToRefs(useAnalysisStore())
+const { monthlyVolume, chipPrice, defectCost } = storeToRefs(useAnalysisStore())
 </script>
 
 <template>
@@ -17,6 +17,11 @@ const { monthlyVolume, chipPrice } = storeToRefs(useAnalysisStore())
       <span>Chip 단가 입력</span>
       <input type="number" min="0" step="100" v-model.number="chipPrice" />
       <small>₩/chip</small>
+    </label>
+    <label class="box">
+      <span>불량 손실 단가</span>
+      <input type="number" min="0" step="1000" v-model.number="defectCost" />
+      <small>₩/불량</small>
     </label>
   </div>
 </template>
