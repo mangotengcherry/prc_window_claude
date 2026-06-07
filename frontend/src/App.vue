@@ -61,7 +61,7 @@ onMounted(() => store.loadCatalog())
         <EconomicInputs />
 
         <div class="panel">
-          <h3>L1 구간별 Trade-off <small>(생산비율 vs 월 순손익)</small></h3>
+          <h3>L1 구간별 Trade-off <small>(L1 값 vs 생산손실 · 월 순손익)</small></h3>
           <TradeoffChart v-if="singleResult" />
           <p v-else class="hint">중앙 표에서 행을 클릭하세요.</p>
         </div>

@@ -1,8 +1,8 @@
-<!-- L1 구간별 Trade-off: 생산비율(%) vs 월 순손익($).
-     월 순손익 = 불량 절감액 − 생산손실액  (월 chip 수 = 월 생산량(매) × Chip/Wafer)
-       · 불량 절감액 = (baseline 불량 − 후보 불량) chip × 단가
-       · 생산손실액  = 차단된(gating) chip × 단가
-     순손익이 최대인 지점이 경제적 최적 SPEC이다. -->
+<!-- L1 구간별 Trade-off: x축 = L1 값(SPEC 한계 후보), 이중 y축.
+       좌축 = 생산손실(%) , 우축 = 월 순손익($)
+     상한/하한 sweep을 함께 그려 window 전체를 보여준다. 추천 SPEC은 수직선.
+       월 chip 수 = 월 생산량(매) × Chip/Wafer
+       월 순손익 = 불량 절감액(Δ불량 chip × 불량 손실 단가) − 생산손실액(차단 chip × Chip 단가) -->
 <script setup lang="ts">
 import { ref, onMounted, watch, onBeforeUnmount } from 'vue'
 import * as echarts from 'echarts'
@@ -13,69 +13,81 @@ const { singleResult, monthlyWafers, chipsPerWafer, chipPrice, defectCost } = st
 const el = ref<HTMLDivElement>()
 let chart: echarts.ECharts | null = null
 
-// 한 후보(생산손실 L=wafer 비율, 잔여 ppm r)에 대한 월 순손익과 분해값
-//   월 chip 수 = 월 생산량(매) × Chip/Wafer
-//   불량 절감액 = (baseline 불량 − 후보 불량) chip × 불량 손실 단가
-//   생산손실액  = 차단(gating) chip × Chip 단가  (= 차단 wafer × wafer 판가)
-function economics(loss: number, residualPpm: number) {
+const won = (v: number) => `$${Math.round(v).toLocaleString()}`
+
+// 한 후보(생산손실 L=wafer 비율, 잔여 ppm r)의 월 순손익
+function net(loss: number, residualPpm: number): number {
   const Nchips = (monthlyWafers.value || 0) * (chipsPerWafer.value || 0)
   const P = chipPrice.value || 0
   const D = defectCost.value || 0
   const b = singleResult.value?.baseline_ppm ?? 0
   const pass = 1 - loss
-  const saving = (Nchips * (b - pass * residualPpm)) / 1e6 * D // 불량 절감액
-  const lossCost = Nchips * loss * P // 생산손실액
-  return { passPct: +(pass * 100).toFixed(2), net: Math.round(saving - lossCost), saving: Math.round(saving), lossCost: Math.round(lossCost) }
+  const saving = (Nchips * (b - pass * residualPpm)) / 1e6 * D
+  const lossCost = Nchips * loss * P
+  return Math.round(saving - lossCost)
 }
 
-function points(kind: 'lower' | 'upper') {
+// kind sweep을 L1 값(threshold) 오름차순으로
+function sweep(kind: 'lower' | 'upper') {
   const r = singleResult.value
-  if (!r) return []
+  if (!r) return [] as { x: number; loss: number; net: number }[]
   return r.tradeoff
     .filter((t) => t.threshold_type === kind)
-    .map((t) => {
-      const e = economics(t.production_loss, t.residual_ppm)
-      return { value: [e.passPct, e.net], saving: e.saving, lossCost: e.lossCost, threshold: t.threshold }
-    })
+    .map((t) => ({ x: t.threshold, loss: +(t.production_loss * 100).toFixed(2), net: net(t.production_loss, t.residual_ppm) }))
+    .sort((a, b) => a.x - b.x)
 }
-
-const won = (v: number) => `$${v.toLocaleString()}`
 
 function render() {
   const r = singleResult.value
   if (!el.value || !r) return
   chart ??= echarts.init(el.value)
-  const lower = points('lower')
-  const upper = points('upper')
-  const all = [...lower, ...upper]
-  // 경제적 최적(순손익 최대) 지점
-  const best = all.reduce((a, b) => (b.value[1] > a.value[1] ? b : a), all[0])
-  const rec = r.recommended
-    ? [(() => { const e = economics(r.recommended.production_loss, r.recommended.residual_ppm); return { value: [e.passPct, e.net] } })()]
-    : []
+  const up = sweep('upper')
+  const lo = sweep('lower')
 
+  // 추천 SPEC 수직선
+  const specLines: Record<string, unknown>[] = []
+  if (r.recommended?.lower != null) specLines.push({ xAxis: r.recommended.lower, label: { formatter: '추천 하한' }, lineStyle: { color: '#1a8a4a', type: 'dashed' } })
+  if (r.recommended?.upper != null) specLines.push({ xAxis: r.recommended.upper, label: { formatter: '추천 상한' }, lineStyle: { color: '#1a8a4a', type: 'dashed' } })
+
+  const BLUE = '#3b6fd4', ORANGE = '#e08a3c'
   chart.setOption({
-    title: { text: '생산비율 ↔ 월 순손익 Trade-off', left: 'center', textStyle: { fontSize: 14 } },
+    title: { text: `${r.l1_feature} 구간별 생산손실 · 월 순손익`, left: 'center', textStyle: { fontSize: 14 } },
     tooltip: {
-      trigger: 'item',
-      formatter: (p: { data: { value: number[]; saving?: number; lossCost?: number } }) => {
-        const d = p.data
-        let s = `생산비율 ${d.value[0]}%<br/>월 순손익 <b>${won(d.value[1])}</b>`
-        if (d.saving !== undefined) s += `<br/>· 불량절감 ${won(d.saving)}<br/>· 생산손실 -${won(d.lossCost ?? 0)}`
+      trigger: 'axis',
+      formatter: (ps: { axisValue: number; marker: string; seriesName: string; value: number[] }[]) => {
+        let s = `${r.l1_feature} = <b>${ps[0]?.axisValue}</b><br/>`
+        for (const p of ps) {
+          const v = p.seriesName.includes('순손익') ? won(p.value[1]) : `${p.value[1]}%`
+          s += `${p.marker} ${p.seriesName}: ${v}<br/>`
+        }
         return s
       },
     },
-    legend: { bottom: 0, data: ['하한 후보', '상한 후보', '추천', '경제적 최적'] },
-    grid: { left: 80, right: 30, top: 40, bottom: 40 },
-    xAxis: { type: 'value', name: '생산비율 %', max: 100 },
-    yAxis: { type: 'value', name: '월 순손익($)', axisLabel: { formatter: (v: number) => v.toLocaleString() } },
+    legend: { bottom: 0, data: ['생산손실%(상한)', '생산손실%(하한)', '월 순손익(상한)', '월 순손익(하한)'] },
+    grid: { left: 60, right: 90, top: 40, bottom: 50 },
+    xAxis: { type: 'value', name: `${r.l1_feature} 값`, scale: true },
+    yAxis: [
+      { type: 'value', name: '생산손실 %', position: 'left', min: 0, max: 100 },
+      { type: 'value', name: '월 순손익 $', position: 'right', axisLabel: { formatter: (v: number) => v.toLocaleString() } },
+    ],
     series: [
-      { name: '하한 후보', type: 'scatter', data: lower, symbolSize: 8, itemStyle: { color: '#e08a3c' } },
-      { name: '상한 후보', type: 'scatter', data: upper, symbolSize: 8, itemStyle: { color: '#3b6fd4' } },
-      { name: '추천', type: 'scatter', data: rec, symbolSize: 18, symbol: 'diamond', itemStyle: { color: '#1a8a4a' } },
       {
-        name: '경제적 최적', type: 'scatter', data: best ? [best] : [], symbolSize: 16, symbol: 'pin',
-        itemStyle: { color: '#c0392b' }, markLine: { silent: true, symbol: 'none', data: [{ yAxis: 0, lineStyle: { color: '#aaa', type: 'dashed' } }] },
+        name: '생산손실%(상한)', type: 'line', yAxisIndex: 0, smooth: true, symbol: 'none',
+        data: up.map((p) => [p.x, p.loss]), lineStyle: { color: BLUE, width: 2 }, itemStyle: { color: BLUE },
+        markLine: { symbol: 'none', data: specLines },
+      },
+      {
+        name: '생산손실%(하한)', type: 'line', yAxisIndex: 0, smooth: true, symbol: 'none',
+        data: lo.map((p) => [p.x, p.loss]), lineStyle: { color: ORANGE, width: 2 }, itemStyle: { color: ORANGE },
+      },
+      {
+        name: '월 순손익(상한)', type: 'line', yAxisIndex: 1, smooth: true, symbol: 'none',
+        data: up.map((p) => [p.x, p.net]), lineStyle: { color: BLUE, width: 2, type: 'dashed' }, itemStyle: { color: BLUE },
+        markLine: { silent: true, symbol: 'none', data: [{ yAxis: 0, lineStyle: { color: '#bbb' } }] },
+      },
+      {
+        name: '월 순손익(하한)', type: 'line', yAxisIndex: 1, smooth: true, symbol: 'none',
+        data: lo.map((p) => [p.x, p.net]), lineStyle: { color: ORANGE, width: 2, type: 'dashed' }, itemStyle: { color: ORANGE },
       },
     ],
   }, true)
@@ -92,5 +104,5 @@ onBeforeUnmount(() => { chart?.dispose(); chart = null })
 </template>
 
 <style scoped>
-.chart { height: 340px; width: 100%; }
+.chart { height: 360px; width: 100%; }
 </style>

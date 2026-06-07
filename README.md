@@ -19,7 +19,7 @@
 |---|---|
 | 우선순위 랭킹 | L3별로 어떤 L1이 영향이 큰지 **CatBoost OOF SHAP**(영향도) + **isotonic R²**(window 설명력)로 정렬 |
 | 1D Window 분석 | L1 구간별 불량률(ppm) + **wafer-bootstrap 신뢰구간**, 물량비, Lower/Upper/Target SPEC 후보 |
-| Trade-off | 생산비율 ↔ **월 순손익**(불량 절감액 − 생산손실액)을 월 생산량·Chip 단가·불량 손실 단가로 환산 |
+| Trade-off | **L1 값 구간**(x축) vs **생산손실(%)·월 순손익($)** 이중축 — SPEC 한계를 어디에 둘지 직관적으로 |
 | 2D 교호작용 | 두 L1 × L3의 cell별 불량률 heatmap(탐색 전용), 표본 부족 cell은 unreliable 표시 |
 
 ## 화면 구성 (3-컬럼)
